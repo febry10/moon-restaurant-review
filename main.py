@@ -18,6 +18,7 @@ Usage:
     # writes $OUTPUT_DIR/entry.txt (default /output)
 """
 
+import hashlib
 import os
 import sys
 
@@ -29,12 +30,27 @@ ENTRY = (
 )
 
 
+def verify(path: str) -> None:
+    """Post-write verification (revision step): re-read the file we just
+    wrote and check it against the gate before reporting success."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    text = raw.decode("utf-8")
+    assert text == ENTRY, "written bytes differ from ENTRY"
+    assert 1 <= len(text) <= 240, f"length {len(text)} outside 1-240"
+    assert "\n" not in text, "entry must be a single sentence, no newline"
+    assert text.strip() == text, "no leading/trailing whitespace"
+    digest = hashlib.sha256(raw).hexdigest()
+    print(f"entry.txt: {len(text)} chars, {len(raw)} bytes, sha256 {digest}")
+
+
 def main() -> int:
     output_dir = os.environ.get("OUTPUT_DIR", "/output")
     os.makedirs(output_dir, exist_ok=True)
     path = os.path.join(output_dir, "entry.txt")
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(ENTRY)
+    verify(path)
     return 0
 
 
